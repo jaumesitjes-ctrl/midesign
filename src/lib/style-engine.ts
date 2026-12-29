@@ -183,3 +183,14 @@ export function countryCodeToGeo(countryCode?: string | null): GeoId | null {
   if (["US", "GB", "CA", "AU"].includes(cc)) return "en_nyc";
   return null;
 }
+
+export function timezoneToGeo(tz?: string | null): GeoId | null {
+  if (!tz) return null;
+  if (tz.startsWith("Europe/Madrid") || tz.startsWith("Europe/Lisbon") || tz.startsWith("Europe/Rome") || tz.startsWith("America/Mexico")) return "es_med";
+  if (tz.startsWith("Europe/Berlin") || tz.startsWith("Europe/Vienna") || tz.startsWith("Europe/Zurich")) return "de_bau";
+  if (tz.startsWith("Europe/Paris") || tz.startsWith("Europe/Brussels")) return "fr_par";
+  if (tz.startsWith("Europe/Moscow") || tz.startsWith("Asia/Yekaterinburg") || tz.startsWith("Europe/Samara")) return "ru_msc";
+  if (tz.startsWith("Asia/Shanghai") || tz.startsWith("Asia/Hong_Kong") || tz.startsWith("Asia/Taipei") || tz.startsWith("Asia/Singapore")) return "zh_sha";
+  if (tz.startsWith("America/New_York") || tz.startsWith("America/Los_Angeles") || tz.startsWith("Europe/London")) return "en_nyc";
+  return null;
+}

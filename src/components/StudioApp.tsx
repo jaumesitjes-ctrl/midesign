@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   LOCALES,
@@ -20,6 +20,7 @@ import {
   getLocalizedBudgets,
   getLocalizedScopes,
   inferStyleProfile,
+  timezoneToGeo,
 } from "@/lib/style-engine";
 import { PORTFOLIO_PROJECTS, type PortfolioProject } from "@/lib/portfolio-data";
 
@@ -154,8 +155,31 @@ export function StudioApp({
     document.getElementById("request-flow")?.scrollIntoView({ behavior: "smooth" });
   }
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const utmSource = params.get("utm_source")?.toLowerCase() as ChannelId | undefined;
+    if (utmSource && CHANNEL_IDS.includes(utmSource)) {
+      setChannelId(utmSource);
+      setBriefDiscipline(CHANNEL_PROFILES[utmSource].inferredDiscipline);
+    }
+    const utmStyle = params.get("utm_style")?.toLowerCase() as StyleId | undefined;
+    if (utmStyle && STYLE_IDS.includes(utmStyle)) {
+      setSelectedStyles([utmStyle]);
+    }
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const detectedGeo = timezoneToGeo(tz);
+    if (detectedGeo) {
+      setGeoId(detectedGeo);
+      const nextProfile = GEO_PROFILES[detectedGeo];
+      setScope(getLocalizedScopes(locale, nextProfile.unit)[0]);
+      setBudget(getLocalizedBudgets(nextProfile.currency)[0]);
+    }
+  }, [locale]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (honeypot.trim().length > 0) return;
     if (!gdprAccepted) {
       setSubmitMessage({ ok: false, text: dict.brief.gdprRequired });
       return;
@@ -164,31 +188,32 @@ export function StudioApp({
     setSubmitMessage(null);
 
     try {
-      const res = await fetch("/api/brief", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          locale,
-          geoId,
-          channelId,
+      const crmRecord = {
+        id: `brief_${Date.now()}`,
+        receivedAt: new Date().toISOString(),
+        client: { name: name.trim(), email: email.trim(), locale },
+        origin: { geoId, channelId },
+        project: {
           discipline: briefDiscipline,
-          selectedStyles,
           scope,
           budget,
-          notes,
-          name,
-          email,
-          gdprAccepted,
-          honeypot,
-          imageNames: uploadedImages.map((img) => img.name),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setSubmitMessage({ ok: false, text: data.error || "Submission failed" });
-      } else {
-        setSubmitMessage({ ok: true, text: dict.brief.submitSuccess });
+          notes: notes.trim(),
+          attachedReferences: uploadedImages.map((img) => img.name),
+        },
+        intelligence,
+      };
+
+      const webhookUrl = process.env.NEXT_PUBLIC_CRM_WEBHOOK_URL;
+      if (webhookUrl) {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(crmRecord),
+        });
+        if (!res.ok) throw new Error("Webhook error");
       }
+
+      setSubmitMessage({ ok: true, text: dict.brief.submitSuccess });
     } catch {
       setSubmitMessage({ ok: false, text: "Network error. Please try again." });
     } finally {

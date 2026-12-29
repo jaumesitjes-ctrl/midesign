@@ -1,14 +1,14 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { LOCALES, type Locale } from "@/i18n/config";
 
-export const instant = false;
-
-function detectLocale(acceptLanguage: string | null): Locale {
-  if (!acceptLanguage) return "en";
-  const parts = acceptLanguage.toLowerCase().split(",");
-  for (const part of parts) {
-    const code = part.trim().split(";")[0].split("-")[0];
+function detectBrowserLocale(): Locale {
+  if (typeof navigator === "undefined") return "en";
+  const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const lang of langs) {
+    const code = lang.toLowerCase().split("-")[0];
     if ((LOCALES as readonly string[]).includes(code)) {
       return code as Locale;
     }
@@ -16,20 +16,18 @@ function detectLocale(acceptLanguage: string | null): Locale {
   return "en";
 }
 
-export default async function RootPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const hdrs = await headers();
-  const locale = detectLocale(hdrs.get("accept-language"));
+export default function RootRedirectPage() {
+  const router = useRouter();
 
-  const sp = await searchParams;
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) {
-    if (typeof v === "string") qs.set(k, v);
-  }
-  const query = qs.toString();
+  useEffect(() => {
+    const locale = detectBrowserLocale();
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    router.replace(`/${locale}/${search}`);
+  }, [router]);
 
-  redirect(query ? `/${locale}?${query}` : `/${locale}`);
+  return (
+    <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex items-center justify-center text-xs font-mono">
+      STUDIO FORMA…
+    </main>
+  );
 }
